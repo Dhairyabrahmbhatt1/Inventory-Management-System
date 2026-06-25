@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — InvenTrack{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Dashboard</h1>
+  <p>Welcome back, {{ session.full_name }}!</p>
+</div>
+
+<!-- Stats Cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon">📦</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ total_products }}</div>
+      <div class="stat-label">Total Products</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">💰</div>
+    <div class="stat-body">
+      <div class="stat-value">₹{{ "{:,.0f}".format(total_revenue) }}</div>
+      <div class="stat-label">Total Revenue</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">🧾</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ total_sales }}</div>
+      <div class="stat-label">Completed Sales</div>
+    </div>
+  </div>
+  <div class="stat-card {% if low_stock_count > 0 %}stat-alert{% endif %}">
+    <div class="stat-icon">⚠️</div>
+    <div class="stat-body">
+      <div class="stat-value">{{ low_stock_count }}</div>
+      <div class="stat-label">Low Stock Items</div>
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="charts-row">
+  <div class="card">
+    <div class="card-header"><h3>Monthly Sales</h3></div>
+    <div class="card-body"><canvas id="salesChart" height="180"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3>Products by Category</h3></div>
+    <div class="card-body"><canvas id="categoryChart" height="180"></canvas></div>
+  </div>
+</div>
+
+<!-- Low Stock Alerts -->
+{% if low_stock_items %}
+<div class="card">
+  <div class="card-header">
+    <h3>⚠️ Low Stock Alerts</h3>
+    <a href="{{ url_for('inventory.index') }}" class="btn btn-sm btn-outline">View All</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>Product</th><th>SKU</th><th>Category</th><th>Stock</th><th>Threshold</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for item in low_stock_items %}
+    <tr>
+      <td><strong>{{ item.name }}</strong></td>
+      <td><code>{{ item.sku }}</code></td>
+      <td>{{ item.category }}</td>
+      <td>{{ item.stock_quantity }}</td>
+      <td>{{ item.low_stock_threshold }}</td>
+      <td>
+        {% if item.stock_quantity == 0 %}
+          <span class="badge badge-danger">Out of Stock</span>
+        {% else %}
+          <span class="badge badge-warning">Low Stock</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<!-- Recent Sales -->
+<div class="card">
+  <div class="card-header">
+    <h3>Recent Sales</h3>
+    <a href="{{ url_for('sales.index') }}" class="btn btn-sm btn-outline">View All</a>
+  </div>
+  <table class="table">
+    <thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Method</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>
+    {% for sale in recent_sales %}
+    <tr>
+      <td><code>{{ sale.invoice_number }}</code></td>
+      <td>{{ sale.customer_name or '—' }}</td>
+      <td>₹{{ "{:,.2f}".format(sale.total_amount) }}</td>
+      <td>{{ sale.payment_method }}</td>
+      <td><span class="badge badge-{{ 'success' if sale.status=='completed' else 'warning' }}">{{ sale.status }}</span></td>
+      <td>{{ sale.created_at.strftime('%d %b %Y') }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<script>
+// Convert Jinja2 data to JS safely
+const monthlySales = {{ monthly_sales | tojson }};
+const categoryData = {{ category_data | tojson }};
+
+// Monthly sales chart
+const mLabels = monthlySales.map(r => r.month);
+const mData   = monthlySales.map(r => parseFloat(r.total));
+
+new Chart(document.getElementById('salesChart'), {
+  type: 'bar',
+  data: {
+    labels: mLabels,
+    datasets: [{
+      label: 'Revenue (₹)',
+      data: mData,
+      backgroundColor: '#4f46e5',
+      borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true }
+    }
+  }
+});
+
+// Category chart
+const cLabels = categoryData.map(r => r.name);
+const cData   = categoryData.map(r => parseInt(r.count));
+
+new Chart(document.getElementById('categoryChart'), {
+  type: 'doughnut',
+  data: {
+    labels: cLabels,
+    datasets: [{
+      data: cData,
+      backgroundColor: ['#4f46e5','#06b6d4','#f59e0b','#10b981','#ef4444']
+    }]
+  },
+  options: { responsive: true }
+});
+</script>
+{% endblock %}

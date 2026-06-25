@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% block title %}Add Item / Restock{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Add Item / Restock</h1>
+  <a href="{{ url_for('inventory.index') }}" class="btn btn-outline">← Back to Inventory</a>
+</div>
+
+<!-- ── STEP 1: SKU Search Box ── -->
+<div class="card form-card">
+  <h3 style="margin-bottom:16px">Search Product by SKU</h3>
+  <form method="POST">
+    <input type="hidden" name="action" value="search">
+    <div style="display:flex; gap:12px; align-items:flex-end;">
+      <div class="form-group" style="flex:1; margin-bottom:0">
+        <label>Enter SKU Code</label>
+        <input type="text" name="sku" placeholder="e.g. ELEC-001"
+               value="{{ searched_sku }}" required
+               style="text-transform:uppercase">
+      </div>
+      <button type="submit" class="btn btn-primary" style="height:42px">Search</button>
+    </div>
+  </form>
+</div>
+
+<!-- ── STEP 2A: Product Found → Restock Form ── -->
+{% if product %}
+<div class="card form-card" style="border:2px solid #10b981">
+  <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px">
+    <span style="font-size:28px">✅</span>
+    <div>
+      <h3 style="color:#10b981">Product Found!</h3>
+      <p style="color:var(--muted); font-size:13px">Add quantity to existing stock</p>
+    </div>
+  </div>
+
+  <!-- Product Info Display -->
+  <div class="product-info-grid">
+    <div class="info-box">
+      <div class="info-label">Product Name</div>
+      <div class="info-value">{{ product.name }}</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">SKU</div>
+      <div class="info-value"><code>{{ product.sku }}</code></div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">Category</div>
+      <div class="info-value">{{ product.category_name or '—' }}</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">Current Stock</div>
+      <div class="info-value" style="color:{% if product.stock_quantity <= product.low_stock_threshold %}#ef4444{% else %}#10b981{% endif %}; font-weight:700">
+        {{ product.stock_quantity }} {{ product.unit }}
+      </div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">Selling Price</div>
+      <div class="info-value">₹{{ "%.2f"|format(product.unit_price|float) }}</div>
+    </div>
+    <div class="info-box">
+      <div class="info-label">Supplier</div>
+      <div class="info-value">{{ product.supplier or '—' }}</div>
+    </div>
+  </div>
+
+  <!-- Restock Form -->
+  <form method="POST" style="margin-top:20px">
+    <input type="hidden" name="action"       value="restock">
+    <input type="hidden" name="product_id"   value="{{ product.id }}">
+    <input type="hidden" name="product_name" value="{{ product.name }}">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Quantity to Add *</label>
+        <input type="number" name="quantity" min="1" value="1"
+               placeholder="Enter quantity" required>
+      </div>
+      <div style="display:flex; align-items:flex-end; padding-bottom:16px">
+        <div class="stock-preview">
+          New stock will be:
+          <strong id="newStockPreview">{{ product.stock_quantity + 1 }} {{ product.unit }}</strong>
+        </div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">✅ Add to Stock</button>
+      <a href="{{ url_for('inventory.add_item') }}" class="btn btn-outline">Search Again</a>
+    </div>
+  </form>
+</div>
+
+<script>
+// Live preview of new stock total
+const currentStock = {{ product.stock_quantity }};
+const unit         = "{{ product.unit }}";
+document.querySelector('input[name="quantity"]').addEventListener('input', function() {
+  const qty = parseInt(this.value) || 0;
+  document.getElementById('newStockPreview').textContent = (currentStock + qty) + ' ' + unit;
+});
+</script>
+
+<!-- ── STEP 2B: Product Not Found → Create New ── -->
+{% elif searched_sku %}
+<div class="card form-card" style="border:2px solid #f59e0b">
+  <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px">
+    <span style="font-size:28px">⚠️</span>
+    <div>
+      <h3 style="color:#f59e0b">Product Not Found</h3>
+      <p style="color:var(--muted); font-size:13px">
+        SKU <code>{{ searched_sku }}</code> does not exist.
+        Fill the form below to create a new product.
+      </p>
+    </div>
+  </div>
+
+  <form method="POST">
+    <input type="hidden" name="action" value="create_new">
+    <div class="form-row">
+      <div class="form-group">
+        <label>Product Name *</label>
+        <input type="text" name="name" required placeholder="e.g. HP Laptop 15">
+      </div>
+      <div class="form-group">
+        <label>SKU *</label>
+        <input type="text" name="sku" value="{{ searched_sku }}" required>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Category *</label>
+        <select name="category_id" required>
+          <option value="">Select category</option>
+          {% for cat in categories %}
+            <option value="{{ cat.id }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Unit</label>
+        <input type="text" name="unit" value="piece" placeholder="piece / kg / box">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea name="description" rows="2" placeholder="Optional product description"></textarea>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Selling Price (₹) *</label>
+        <input type="number" name="unit_price" step="0.01" min="0" required>
+      </div>
+      <div class="form-group">
+        <label>Cost Price (₹) *</label>
+        <input type="number" name="cost_price" step="0.01" min="0" required>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Initial Stock Quantity *</label>
+        <input type="number" name="stock_quantity" min="0" required>
+      </div>
+      <div class="form-group">
+        <label>Low Stock Alert At</label>
+        <input type="number" name="low_stock_threshold" value="10">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Supplier</label>
+      <input type="text" name="supplier" placeholder="Supplier name">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">➕ Create New Product</button>
+      <a href="{{ url_for('inventory.add_item') }}" class="btn btn-outline">Search Again</a>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% endblock %}

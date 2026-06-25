@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Sales History{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Sales History</h1>
+  <a href="{{ url_for('sales.new_sale') }}" class="btn btn-primary">+ New Sale</a>
+</div>
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Invoice</th><th>Customer</th><th>Amount</th><th>Discount</th><th>Payment</th><th>Status</th><th>Staff</th><th>Date</th></tr></thead>
+    <tbody>
+    {% for s in sales %}
+    <tr>
+      <td><code>{{ s.invoice_number }}</code></td>
+      <td>{{ s.customer_name or '—' }}</td>
+      <td>₹{{ "{:,.2f}".format(s.total_amount) }}</td>
+      <td>₹{{ "{:,.2f}".format(s.discount) }}</td>
+      <td>{{ s.payment_method }}</td>
+      <td><span class="badge badge-{{ 'success' if s.status=='completed' else ('warning' if s.status=='pending' else 'danger') }}">{{ s.status }}</span></td>
+      <td>{{ s.staff_name or '—' }}</td>
+      <td>{{ s.created_at.strftime('%d %b %Y %H:%M') }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="text-center">No sales yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
